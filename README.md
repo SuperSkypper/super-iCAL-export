@@ -1,45 +1,47 @@
-# Super iCAL Export
+# 📅 Super iCAL Export
 
-[![Release](https://img.shields.io/github/v/release/SuperSkypper/super-ical-export)](https://github.com/SuperSkypper/super-iCAL-export/releases/latest)
+[![Release](https://img.shields.io/github/v/release/SuperSkypper/super-iCAL-export)](https://github.com/SuperSkypper/super-iCAL-export/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Min App Version](https://img.shields.io/badge/obsidian-1.4.10%2B-7c3aed)](https://obsidian.md)
 
-Super iCAL Export generates one or more `.ics` calendar files from frontmatter date properties in your vault.
+An Obsidian plugin that generates one or more `.ics` calendar files from frontmatter date properties in your vault.
 
-It is designed for workflows where notes represent media releases, shows, deadlines, or events, and each selected date property should become an iCalendar feed that can be published elsewhere — for example a GitHub Gist — and subscribed to from Google Calendar, Apple Calendar, or Outlook.
+It is designed for workflows where notes represent media releases, shows, deadlines, or events, and each selected date property becomes an iCalendar feed that can be published elsewhere — for example on a GitHub Gist — and subscribed to from Google Calendar, Apple Calendar, or Outlook.
 
-> This project is a fork of the [Obsidian sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin),
-> which provided the project scaffolding, build tooling and CI. All features listed below
-> are specific to Super iCAL Export.
+> This project is a fork of the [Obsidian sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin), which provided the project scaffolding, build tooling, and CI. All features listed below are specific to Super iCAL Export.
 
-## Features
+## ✨ Features
 
+**🗓️ Multiple calendars & export**
 - Create multiple calendar tabs, each exporting a separate `.ics` file.
 - Pick a frontmatter date property with autocomplete.
-- Pick an output folder with folder autocomplete.
-- Choose the output file name per calendar.
-- Export manually with **Update now**.
-- Optionally schedule automatic updates per calendar.
-- Preserve stable event identity with `iCAL-Event-ID` in note frontmatter.
-- Optionally hide `iCAL-Event-ID` from Obsidian's properties UI.
-- Add `obsidian://open` links so calendar entries jump straight to the note.
-- Show update progress in the status bar.
-- Works on desktop and mobile.
+- Pick an output folder with folder autocomplete and choose the output file name per calendar.
+- Export manually with **Update now** or schedule automatic updates per calendar.
 
-## Installation
+**🔄 Sync & event identity**
+- Preserves stable event identity with `iCAL-Event-ID` in note frontmatter, preventing duplicate events across updates.
+- Automatically resolves duplicate `iCAL-Event-ID` values by keeping the older note's ID and assigning a fresh one to the newer note.
+- Optionally hides `iCAL-Event-ID` from Obsidian's properties UI.
+
+**📱 Obsidian integration**
+- Adds `obsidian://open` links so calendar entries jump straight back to the source note.
+- Displays update progress in the status bar.
+- Works on both desktop and mobile.
+
+## 📦 Installation
 
 ### Manual
 
-1. Download `manifest.json`, `main.js` and `styles.css` from the
-   [latest release](https://github.com/SuperSkypper/super-iCAL-export/releases/latest).
+1. Download `manifest.json`, `main.js`, and `styles.css` from the [latest release](https://github.com/SuperSkypper/super-iCAL-export/releases/latest).
 2. Create the folder `<Vault>/.obsidian/plugins/super-ical-export/`.
 3. Copy the three files into that folder.
-4. Restart Obsidian and enable **Super iCAL Export** under
-   *Settings → Community plugins*.
+4. Reload Obsidian and enable **Super iCAL Export** under **Settings → Community plugins**.
 
-Requires Obsidian **1.4.10** or later.
+Requires Obsidian **1.4.10** or later. Works on desktop and mobile.
 
-## How it works
+## ⚙️ How it works
+
+### Calendar settings
 
 Each calendar tab has its own settings:
 
@@ -58,11 +60,9 @@ If a note does not have an `iCAL-Event-ID`, the plugin creates one:
 iCAL-Event-ID: 7ffnbq06j8g9bt78lr0jgidiq8
 ```
 
-That ID is used as the event `UID`, so repeated exports update the same event instead of creating duplicates.
+That ID is used as the event `UID`, so repeated exports update the same event instead of creating duplicates. If two exported notes share the same `iCAL-Event-ID`, the older note keeps it and the newer note receives a fresh one on the next update.
 
-If two exported notes share the same `iCAL-Event-ID`, the older note keeps it and the newer note receives a fresh one on the next update.
-
-## Date values
+### Date values
 
 Date-only values become all-day events:
 
@@ -78,7 +78,7 @@ Release Date: 2026-05-31T14:00:00
 
 Empty or invalid dates are skipped. An existing `iCAL-Event-ID` is kept so the same event identity can be reused if the date is filled in later.
 
-## Publishing the feed
+### Publishing the feed
 
 One simple publishing flow is:
 
@@ -87,45 +87,37 @@ One simple publishing flow is:
 3. Copy the raw Gist URL.
 4. In your calendar app, add a calendar **From URL**.
 
-For stable syncing, keep the same Gist file and raw URL, and replace the file contents whenever the plugin regenerates the `.ics`.
+For stable syncing, keep the same Gist file and raw URL, and replace the file contents whenever the plugin regenerates the `.ics`. Any static host works the same way, such as Cloudflare Pages, Netlify, or a raw GitHub URL.
 
-Any static host works the same way, for example Cloudflare Pages, Netlify, or a raw GitHub URL.
-
-## Development
+## 🛠️ Development
 
 ```bash
 npm install
-npm run build
+npm run dev       # watch build
+npm run build     # type-check and bundle to main.js
 npm run lint
 ```
 
-### Manual testing
-
-Copy the release artifacts to:
-
-```text
-<Vault>/.obsidian/plugins/super-ical-export/
-```
-
-Then reload Obsidian and enable **Super iCAL Export**.
+Copy `manifest.json`, `main.js`, and `styles.css` to `<Vault>/.obsidian/plugins/super-ical-export/`, then reload Obsidian and enable **Super iCAL Export**.
 
 ### Releasing
 
-Releases are created automatically when a version tag is pushed. Keep
-`versions.json` in sync with the `manifest.json` version, add a
-`# Changelog - vX.Y.Z` section to `CHANGELOG.md`, then push the tag:
+Releases are created automatically when a version tag is pushed. Keep `versions.json` in sync with the `manifest.json` version, add a `# Changelog - vX.Y.Z` section to `CHANGELOG.md`, then push the tag (matching `manifest.json` exactly, with no `v` prefix):
 
 ```bash
-git push origin 0.0.1
+git push origin 0.0.3
 ```
 
-The tag has to match the `manifest.json` version exactly, with no `v` prefix.
+## 💬 Support
 
-## Support
+- [GitHub Issues](https://github.com/SuperSkypper/super-iCAL-export/issues) — bug reports and feature requests
+- [Ko-fi](https://ko-fi.com/superskypper)
+- [X / Twitter](https://x.com/SuperSkypper)
 
-Report issues and feature requests at
-[github.com/SuperSkypper/super-iCAL-export/issues](https://github.com/SuperSkypper/super-iCAL-export/issues).
+## 📄 License
 
-## License
+MIT — see [LICENSE](LICENSE).
 
-[MIT](LICENSE)
+## ✍️ Note from the author
+
+I am not a programmer and I use AI to help build this plugin. I created Super iCAL Export because I needed a way to turn dated notes in Obsidian into subscribable calendars for my own workflow, and I decided to share it in case it helps other people too.
