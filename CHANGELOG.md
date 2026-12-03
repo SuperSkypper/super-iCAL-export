@@ -1,3 +1,8 @@
+# Changelog - v0.0.4
+
+## Fixes
+- Skip impossible calendar dates in ISO-style frontmatter values and preserve any existing event ID so a corrected date keeps the same event identity.
+
 # Changelog - v0.0.3
 
 ## Fixes

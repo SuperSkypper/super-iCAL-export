@@ -254,13 +254,17 @@ export default class SimpleIcalExportPlugin extends Plugin {
 			return null;
 		}
 
-		if (/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-			const date = new Date(`${text}T00:00:00`);
-			return Number.isNaN(date.getTime()) ? null : {date, isAllDay: true};
+		const calendarDay = /^\d{4}-\d{2}-\d{2}(?=$|[Tt\s])/.exec(text)?.[0];
+		if (calendarDay) {
+			const utcDay = new Date(`${calendarDay}T00:00:00Z`);
+			if (Number.isNaN(utcDay.getTime()) || utcDay.toISOString().slice(0, 10) !== calendarDay) {
+				return null;
+			}
 		}
 
-		const date = new Date(text);
-		return Number.isNaN(date.getTime()) ? null : {date, isAllDay: false};
+		const isAllDay = text === calendarDay;
+		const date = new Date(isAllDay ? `${text}T00:00:00` : text);
+		return Number.isNaN(date.getTime()) ? null : {date, isAllDay};
 	}
 
 	private buildCalendar(events: CalendarEvent[]): string {

@@ -1,6 +1,6 @@
 {
 	"name": "super-ical-export",
-	"version": "0.0.3",
+	"version": "0.0.4",
 	"description": "Export one or more iCalendar feeds from frontmatter date properties.",
 	"type": "module",
 	"author": "SuperSkypper",
