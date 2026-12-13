@@ -188,6 +188,33 @@ export default class SimpleIcalExportPlugin extends Plugin {
 		return intervalValue * multipliers[calendar.updateIntervalUnit];
 	}
 
+	private getEventTitle(name: string): string {
+		if (!this.settings.removeTitleTimestamps) return name;
+
+		const wrapped = /^\{([^{}]+)\}(?:\s+[-–—]\s+|[\s_-]*)/.exec(name);
+		if (wrapped?.[1]) {
+			const stamp = wrapped[1].trim();
+			const isTime = /^(?:time|(?:[01]\d|2[0-3])[:-]?[0-5]\d(?:[:-]?[0-5]\d)?)$/i.test(stamp);
+			if (!isTime && !this.getDateTimePrefix(stamp + ' ')) return name;
+			return name.slice(wrapped[0].length) || name;
+		}
+
+		return name.slice(this.getDateTimePrefix(name)) || name;
+	}
+
+	private getDateTimePrefix(name: string): number {
+		const prefix = /^(\d{8}|\d{6}|\d{4}-\d{2}-\d{2})[T _-]?(?:[01]\d|2[0-3]):?[0-5]\d(?::?[0-5]\d)?(?:\s+[-–—]\s+|[\s_-]+)/.exec(name);
+		if (!prefix?.[1]) return 0;
+
+		const digits = prefix[1].replace(/-/g, '');
+		const year = digits.length === 6 ? '20' + digits.slice(0, 2) : digits.slice(0, 4);
+		const day = `${year}-${digits.slice(-4, -2)}-${digits.slice(-2)}`;
+		const date = new Date(day + 'T00:00:00Z');
+		if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) return 0;
+
+		return prefix[0].length;
+	}
+
 	private async collectCalendarEvents(
 		propertyName: string,
 		onProgress?: (current: number, total: number) => void
@@ -221,7 +248,7 @@ export default class SimpleIcalExportPlugin extends Plugin {
 				date: parsedDate.date,
 				isAllDay: parsedDate.isAllDay,
 				sourceFile: file,
-				title: file.basename,
+				title: this.getEventTitle(file.basename),
 				uid
 			});
 			processedCount++;
@@ -490,6 +517,7 @@ export default class SimpleIcalExportPlugin extends Plugin {
 			activeCalendarId,
 			showStatusBarUpdates: loadedSettings.showStatusBarUpdates ?? DEFAULT_SETTINGS.showStatusBarUpdates,
 			hideEventIdProperty: loadedSettings.hideEventIdProperty ?? DEFAULT_SETTINGS.hideEventIdProperty,
+			removeTitleTimestamps: loadedSettings.removeTitleTimestamps ?? DEFAULT_SETTINGS.removeTitleTimestamps,
 			developerMode: loadedSettings.developerMode ?? DEFAULT_SETTINGS.developerMode
 		};
 	}

@@ -18,6 +18,7 @@ export interface SimpleIcalExportSettings {
 	activeCalendarId: string;
 	showStatusBarUpdates: boolean;
 	hideEventIdProperty: boolean;
+	removeTitleTimestamps: boolean;
 	developerMode: boolean;
 }
 
@@ -38,6 +39,7 @@ export const DEFAULT_SETTINGS: SimpleIcalExportSettings = {
 	activeCalendarId: 'calendar-1',
 	showStatusBarUpdates: true,
 	hideEventIdProperty: true,
+	removeTitleTimestamps: false,
 	developerMode: false
 };
 
@@ -233,6 +235,16 @@ export class SimpleIcalExportSettingTab extends PluginSettingTab {
 				.setValue(this.plugin.settings.hideEventIdProperty)
 				.onChange(async (value) => {
 					this.plugin.settings.hideEventIdProperty = value;
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
+			.setName('Remove leading timestamps from event titles')
+			.setDesc('Exports “251114-1239 meeting” as “meeting” in all calendars. Note names stay unchanged.')
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.removeTitleTimestamps)
+				.onChange(async (value) => {
+					this.plugin.settings.removeTitleTimestamps = value;
 					await this.plugin.saveSettings();
 				}));
 

@@ -1,3 +1,8 @@
+# Changelog - v0.0.5
+
+## Features
+- Enable **Remove leading timestamps from event titles** to export `251114-1239 Meeting` or `{1239} Meeting` as `Meeting` in all calendars. This option is off by default and leaves note names, links, and event IDs unchanged.
+
 # Changelog - v0.0.4
 
 ## Fixes
