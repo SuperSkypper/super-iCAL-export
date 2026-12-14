@@ -1,4 +1,4 @@
-import {AbstractInputSuggest, App, Modal, normalizePath, Notice, PluginSettingTab, Setting, TFolder} from 'obsidian';
+import {AbstractInputSuggest, App, ButtonComponent, Modal, normalizePath, Notice, PluginSettingTab, requireApiVersion, Setting, TFolder} from 'obsidian';
 import SimpleIcalExportPlugin from './main';
 
 export type UpdateIntervalUnit = 'disabled' | 'minutes' | 'hours' | 'days' | 'months';
@@ -43,6 +43,20 @@ export const DEFAULT_SETTINGS: SimpleIcalExportSettings = {
 	developerMode: false
 };
 
+interface SettingsRow {
+	name: string;
+	desc?: string;
+	searchable?: boolean;
+	visible?: () => boolean;
+	render: (setting: Setting) => void;
+}
+
+function markDestructive(button: ButtonComponent): ButtonComponent {
+	if (requireApiVersion('1.13.0')) return button.setDestructive();
+	button.buttonEl.addClass('mod-warning');
+	return button;
+}
+
 export class SimpleIcalExportSettingTab extends PluginSettingTab {
 	plugin: SimpleIcalExportPlugin;
 
@@ -52,14 +66,25 @@ export class SimpleIcalExportSettingTab extends PluginSettingTab {
 	}
 
 	display(): void {
-		const {containerEl} = this;
-		const activeCalendar = this.plugin.getActiveCalendarSettings();
+		this.renderLegacySettings();
+	}
 
-		containerEl.empty();
+	private renderLegacySettings(): void {
+		this.containerEl.empty();
+		for (const definition of this.getSettingDefinitions()) {
+			if (definition.visible?.() === false) continue;
+			const setting = new Setting(this.containerEl).setName(definition.name);
+			if (definition.desc !== undefined) setting.setDesc(definition.desc);
+			definition.render(setting);
+		}
+	}
 
-		this.renderCalendarTabs(containerEl);
-		this.renderCalendarSettings(containerEl, activeCalendar);
-		this.renderGlobalSettings(containerEl);
+	private refreshSettings(): void {
+		if (requireApiVersion('1.13.0')) {
+			this.update();
+		} else {
+			this.renderLegacySettings();
+		}
 	}
 
 	private renderCalendarTabs(containerEl: HTMLElement): void {
@@ -91,7 +116,7 @@ export class SimpleIcalExportSettingTab extends PluginSettingTab {
 	private async selectCalendar(calendarId: string): Promise<void> {
 		this.plugin.settings.activeCalendarId = calendarId;
 		await this.plugin.saveSettings();
-		this.display();
+		this.refreshSettings();
 	}
 
 	private async addCalendar(): Promise<void> {
@@ -99,181 +124,220 @@ export class SimpleIcalExportSettingTab extends PluginSettingTab {
 		this.plugin.settings.calendars.push(calendar);
 		this.plugin.settings.activeCalendarId = calendar.id;
 		await this.plugin.saveSettings();
-		this.display();
+		this.refreshSettings();
 	}
 
-	private renderCalendarSettings(containerEl: HTMLElement, calendar: IcalCalendarSettings): void {
-		new Setting(containerEl)
-			.setName('Calendar name')
-			.then((setting) => setting.settingEl.addClasses(['simple-ical-export-setting-block', 'simple-ical-export-delete-calendar-setting']))
-			.addText(text => text
-				.setPlaceholder('Calendar 1')
-				.setValue(calendar.name)
-				.then((text) => text.inputEl.addClass('simple-ical-export-text-input'))
-				.onChange(async (value) => {
-					calendar.name = value.trim() || 'Calendar';
-					await this.plugin.saveSettings();
-				}))
-			.addButton(button => {
-				button
-					.setButtonText('Delete calendar')
-					.setWarning()
-					.onClick(() => {
-						new DeleteCalendarConfirmModal(this.app, calendar.name, async () => {
-							this.plugin.deleteCalendarSettings(calendar.id);
+	getSettingDefinitions(): SettingsRow[] {
+		const calendar = this.plugin.getActiveCalendarSettings();
+		return [
+			{
+				name: '',
+				searchable: false,
+				render: (setting) => {
+					setting.settingEl.addClass('simple-ical-export-tabs-row');
+					this.renderCalendarTabs(setting.settingEl);
+				}
+			},
+			{
+				name: 'Calendar name',
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClasses(['simple-ical-export-setting-block', 'simple-ical-export-delete-calendar-setting']))
+						.addText(text => text
+							.setPlaceholder('Calendar 1')
+							.setValue(calendar.name)
+							.then((text) => text.inputEl.addClass('simple-ical-export-text-input'))
+							.onChange(async (value) => {
+								calendar.name = value.trim() || 'Calendar';
+								await this.plugin.saveSettings();
+							}))
+						.addButton(button => {
+							markDestructive(button.setButtonText('Delete calendar'))
+								.onClick(() => {
+									new DeleteCalendarConfirmModal(this.app, calendar.name, async () => {
+										this.plugin.deleteCalendarSettings(calendar.id);
+										await this.plugin.saveSettings();
+										this.refreshSettings();
+									}).open();
+								});
+							button.buttonEl.toggle(this.plugin.settings.calendars.length > 1);
+						});
+				}
+			},
+			{
+				name: 'Choose date property',
+				render: (setting) => {
+					setting.settingEl.addClass('simple-ical-export-setting-block');
+
+					setting.addText(text => text
+						.setPlaceholder('Date')
+						.setValue(calendar.datePropertyName)
+						.then((text) => {
+							text.inputEl.addClass('simple-ical-export-text-input');
+							new FrontmatterPropertySuggest(this.app, text.inputEl, async (propertyName) => {
+								calendar.datePropertyName = propertyName;
+								await this.plugin.saveSettings();
+							});
+						})
+						.onChange(async (value) => {
+							calendar.datePropertyName = value;
 							await this.plugin.saveSettings();
-							this.display();
-						}).open();
-					});
-				button.buttonEl.toggle(this.plugin.settings.calendars.length > 1);
-			});
-
-		const setting = new Setting(containerEl)
-			.setName('Choose date property');
-		setting.settingEl.addClass('simple-ical-export-setting-block');
-
-		setting.addText(text => text
-			.setPlaceholder('Date')
-			.setValue(calendar.datePropertyName)
-			.then((text) => {
-				text.inputEl.addClass('simple-ical-export-text-input');
-				new FrontmatterPropertySuggest(this.app, text.inputEl, async (propertyName) => {
-					calendar.datePropertyName = propertyName;
-					await this.plugin.saveSettings();
-				});
-			})
-			.onChange(async (value) => {
-				calendar.datePropertyName = value;
-				await this.plugin.saveSettings();
-			}));
-
-		new Setting(containerEl)
-			.setName('Choose folder location')
-			.then((setting) => setting.settingEl.addClass('simple-ical-export-setting-block'))
-			.addText(text => text
-				.setPlaceholder('Archive/calendars')
-				.setValue(calendar.outputFolderPath)
-				.then((text) => {
-					text.inputEl.addClass('simple-ical-export-text-input');
-					new FolderSuggest(this.app, text.inputEl, async (folderPath) => {
-						calendar.outputFolderPath = folderPath;
-						await this.plugin.saveSettings();
-					});
-				})
-				.onChange(async (value) => {
-					calendar.outputFolderPath = normalizePath(value);
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName('Choose file name')
-			.then((setting) => setting.settingEl.addClass('simple-ical-export-setting-block'))
-			.addText(text => text
-				.setPlaceholder('Calendar.ics')
-				.setValue(calendar.outputFileName)
-				.then((text) => text.inputEl.addClass('simple-ical-export-text-input'))
-				.onChange(async (value) => {
-					calendar.outputFileName = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName('Update interval')
-			.then((setting) => setting.settingEl.addClass('simple-ical-export-interval-setting'))
-			.addText(text => text
-				.setPlaceholder('60')
-				.setValue(String(calendar.updateIntervalValue))
-				.then((text) => {
-					text.inputEl.addClass('simple-ical-export-interval-input');
-					text.inputEl.toggle(calendar.updateIntervalUnit !== 'disabled');
-				})
-				.onChange(async (value) => {
-					const intervalValue = Number.parseInt(value, 10);
-					calendar.updateIntervalValue = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 1;
-					await this.plugin.saveSettings();
-				}))
-			.addDropdown(dropdown => dropdown
-				.addOption('disabled', 'Disabled')
-				.addOption('minutes', 'Minutes')
-				.addOption('hours', 'Hours')
-				.addOption('days', 'Days')
-				.addOption('months', 'Months')
-				.setValue(calendar.updateIntervalUnit)
-				.onChange(async (value: UpdateIntervalUnit) => {
-					calendar.updateIntervalUnit = value;
-					await this.plugin.saveSettings();
-					this.display();
-				}));
-
-		new Setting(containerEl)
-			.setName('Update now')
-			.then((setting) => setting.settingEl.addClass('simple-ical-export-update-now-setting'))
-			.addButton(button => button
-				.setButtonText('Update now')
-				.setCta()
-				.onClick(() => {
-					void this.plugin.updateIcalNow(calendar);
-				}));
-
-	}
-
-	private renderGlobalSettings(containerEl: HTMLElement): void {
-		;
-
-		new Setting(containerEl)
-			.setName('Show status bar updates')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.showStatusBarUpdates)
-				.onChange(async (value) => {
-					this.plugin.settings.showStatusBarUpdates = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName('Hide event ID property')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.hideEventIdProperty)
-				.onChange(async (value) => {
-					this.plugin.settings.hideEventIdProperty = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName('Remove leading timestamps from event titles')
-			.setDesc('Exports “251114-1239 meeting” as “meeting” in all calendars. Note names stay unchanged.')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.removeTitleTimestamps)
-				.onChange(async (value) => {
-					this.plugin.settings.removeTitleTimestamps = value;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl).setName('Developer tools').setHeading();
-
-		new Setting(containerEl)
-			.setName('Developer mode')
-			.setDesc('Enables extra controls for debugging.')
-			.addToggle(toggle => toggle
-				.setValue(this.plugin.settings.developerMode)
-				.onChange(async (value) => {
-					this.plugin.settings.developerMode = value;
-					await this.plugin.saveSettings();
-					this.display();
-				}));
-
-		if (this.plugin.settings.developerMode) {
-			new Setting(containerEl)
-				.setName('Restart plugin')
-				.setDesc('Disables and enables the plugin.')
-				.then((setting) => setting.settingEl.addClass('simple-ical-export-developer-action'))
-				.addButton(button => button
-					.setButtonText('Restart plugin')
-					.setWarning()
-					.setCta()
-					.onClick(() => {
-						void this.restartPlugin();
-					}));
-		}
+						}));
+				}
+			},
+			{
+				name: 'Choose folder location',
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClass('simple-ical-export-setting-block'))
+						.addText(text => text
+							.setPlaceholder('Archive/calendars')
+							.setValue(calendar.outputFolderPath)
+							.then((text) => {
+								text.inputEl.addClass('simple-ical-export-text-input');
+								new FolderSuggest(this.app, text.inputEl, async (folderPath) => {
+									calendar.outputFolderPath = folderPath;
+									await this.plugin.saveSettings();
+								});
+							})
+							.onChange(async (value) => {
+								calendar.outputFolderPath = normalizePath(value);
+								await this.plugin.saveSettings();
+							}));
+				}
+			},
+			{
+				name: 'Choose file name',
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClass('simple-ical-export-setting-block'))
+						.addText(text => text
+							.setPlaceholder('Calendar.ics')
+							.setValue(calendar.outputFileName)
+							.then((text) => text.inputEl.addClass('simple-ical-export-text-input'))
+							.onChange(async (value) => {
+								calendar.outputFileName = value;
+								await this.plugin.saveSettings();
+							}));
+				}
+			},
+			{
+				name: 'Update interval',
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClass('simple-ical-export-interval-setting'))
+						.addText(text => text
+							.setPlaceholder('60')
+							.setValue(String(calendar.updateIntervalValue))
+							.then((text) => {
+								text.inputEl.addClass('simple-ical-export-interval-input');
+								text.inputEl.toggle(calendar.updateIntervalUnit !== 'disabled');
+							})
+							.onChange(async (value) => {
+								const intervalValue = Number.parseInt(value, 10);
+								calendar.updateIntervalValue = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 1;
+								await this.plugin.saveSettings();
+							}))
+						.addDropdown(dropdown => dropdown
+							.addOption('disabled', 'Disabled')
+							.addOption('minutes', 'Minutes')
+							.addOption('hours', 'Hours')
+							.addOption('days', 'Days')
+							.addOption('months', 'Months')
+							.setValue(calendar.updateIntervalUnit)
+							.onChange(async (value: UpdateIntervalUnit) => {
+								calendar.updateIntervalUnit = value;
+								await this.plugin.saveSettings();
+								this.refreshSettings();
+							}));
+				}
+			},
+			{
+				name: 'Update now',
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClass('simple-ical-export-update-now-setting'))
+						.addButton(button => button
+							.setButtonText('Update now')
+							.setCta()
+							.onClick(() => {
+								void this.plugin.updateIcalNow(calendar);
+							}));
+				}
+			},
+			{
+				name: 'Show status bar updates',
+				render: (setting) => {
+					setting
+						.addToggle(toggle => toggle
+							.setValue(this.plugin.settings.showStatusBarUpdates)
+							.onChange(async (value) => {
+								this.plugin.settings.showStatusBarUpdates = value;
+								await this.plugin.saveSettings();
+							}));
+				}
+			},
+			{
+				name: 'Hide event ID property',
+				render: (setting) => {
+					setting
+						.addToggle(toggle => toggle
+							.setValue(this.plugin.settings.hideEventIdProperty)
+							.onChange(async (value) => {
+								this.plugin.settings.hideEventIdProperty = value;
+								await this.plugin.saveSettings();
+							}));
+				}
+			},
+			{
+				name: 'Remove leading timestamps from event titles',
+				desc: 'Exports “251114-1239 meeting” as “meeting” in all calendars. Note names stay unchanged.',
+				render: (setting) => {
+					setting
+						.addToggle(toggle => toggle
+							.setValue(this.plugin.settings.removeTitleTimestamps)
+							.onChange(async (value) => {
+								this.plugin.settings.removeTitleTimestamps = value;
+								await this.plugin.saveSettings();
+							}));
+				}
+			},
+			{
+				name: 'Developer tools',
+				render: (setting) => {
+					setting.setHeading();
+				}
+			},
+			{
+				name: 'Developer mode',
+				desc: 'Enables extra controls for debugging.',
+				render: (setting) => {
+					setting
+						.addToggle(toggle => toggle
+							.setValue(this.plugin.settings.developerMode)
+							.onChange(async (value) => {
+								this.plugin.settings.developerMode = value;
+								await this.plugin.saveSettings();
+								this.refreshSettings();
+							}));
+				}
+			},
+			{
+				name: 'Restart plugin',
+				desc: 'Disables and enables the plugin.',
+				visible: () => this.plugin.settings.developerMode,
+				render: (setting) => {
+					setting
+						.then((setting) => setting.settingEl.addClass('simple-ical-export-developer-action'))
+						.addButton(button => button
+							.setButtonText('Restart plugin')
+							.setCta()
+							.onClick(() => {
+								void this.restartPlugin();
+							}));
+				}
+			}
+		];
 	}
 
 	private async restartPlugin(): Promise<void> {
@@ -331,9 +395,7 @@ class DeleteCalendarConfirmModal extends Modal {
 			.addButton(button => button
 				.setButtonText('Cancel')
 				.onClick(() => this.close()))
-			.addButton(button => button
-				.setButtonText('Delete calendar')
-				.setWarning()
+			.addButton(button => markDestructive(button.setButtonText('Delete calendar'))
 				.setCta()
 				.onClick(async () => {
 					await this.onConfirm();
@@ -409,8 +471,11 @@ class FolderSuggest extends AbstractInputSuggest<string> {
 
 	protected getSuggestions(query: string): string[] {
 		const normalizedQuery = query.trim().toLowerCase();
-		const folders = this.app.vault.getAllLoadedFiles()
-			.filter((file): file is TFolder => file instanceof TFolder)
+		const vault = this.app.vault;
+		const loadedFolders = requireApiVersion('1.6.6')
+			? vault.getAllFolders(false)
+			: vault.getAllLoadedFiles().filter((file): file is TFolder => file instanceof TFolder);
+		const folders = loadedFolders
 			.map((folder) => folder.path)
 			.filter((folderPath) => folderPath !== '/')
 			.sort((a, b) => a.localeCompare(b));

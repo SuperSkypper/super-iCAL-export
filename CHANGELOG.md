@@ -1,3 +1,9 @@
+# Changelog - v0.0.6
+
+## Improvements
+- Make individual plugin settings searchable in Obsidian 1.13 and later while keeping support for older versions.
+- Use the current API for destructive buttons and list folders directly when suggesting export locations.
+
 # Changelog - v0.0.5
 
 ## Features

@@ -52,7 +52,7 @@ Each calendar tab has its own settings:
 - **Update interval**
 - **Update now**
 
-When a calendar updates, Super iCAL Export scans the Markdown notes in your vault. Notes with a valid value in the selected date property become calendar events.
+When a calendar updates, Super iCAL Export lists the Markdown notes in your vault so matching notes can be exported from any folder. It reads the selected date property from Obsidian's local metadata cache. Notes with a valid value become calendar events.
 
 If a note does not have an `iCAL-Event-ID`, the plugin creates one:
 

@@ -10,6 +10,17 @@
 	margin-bottom: 16px;
 }
 
+.simple-ical-export-tabs-row {
+	display: block;
+	padding: 0;
+	border: 0;
+}
+
+.simple-ical-export-tabs-row > .setting-item-info,
+.simple-ical-export-tabs-row > .setting-item-control {
+	display: none;
+}
+
 .simple-ical-export-tab {
 	background: var(--background-secondary);
 	border: 1px solid var(--background-modifier-border);
